@@ -4,8 +4,7 @@ Telegram Website Capture Bot
 Capture complete website: HTML, CSS, JS, Images, Fonts, Media, and API endpoints.
 Pack everything into a ZIP and send via Telegram.
 """
-import os
-from aiohttp import web
+
 import os
 import re
 import io
@@ -13,6 +12,8 @@ import zipfile
 import asyncio
 import logging
 import mimetypes
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urljoin, urlparse
 from typing import Set, List, Dict
 
@@ -26,19 +27,6 @@ from telegram.ext import (
 from dotenv import load_dotenv
 
 load_dotenv()
-
-async def handle(request):
-    return web.Response(text="Bot is running")
-
-
-async def run_server():
-    app = web.Application()
-    app.add_routes([web.get("/", handle)])
-    runner = web.AppRunner(app)
-    await runner.setup()
-    port = int(os.environ.get("PORT", 10000))
-    site = web.TCPSite(runner, "0.0.0.0", port)
-    await site.start()
 
 # ---------------- Configuration ----------------
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
@@ -404,7 +392,32 @@ async def handle_url(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         document=io.BytesIO(zip_bytes),
         filename=fname,
         caption=f"🌐 {url}",
+        read_timeout=120,
+        write_timeout=120,
+        connect_timeout=30,
     )
+
+
+# ---------------- Health server (Render Free Web Service) ----------------
+class Ping(BaseHTTPRequestHandler):
+    """Tiny HTTP endpoint so Render sees an open PORT and UptimeRobot can ping."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def do_HEAD(self):
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def run_health_server():
+    port = int(os.getenv("PORT", "10000"))
+    HTTPServer(("0.0.0.0", port), Ping).serve_forever()
 
 
 # ---------------- main ----------------
@@ -412,7 +425,14 @@ def main():
     if not BOT_TOKEN:
         raise SystemExit("BOT_TOKEN environment variable সেট করো!")
 
-    app = Application.builder().token(BOT_TOKEN).build()
+    threading.Thread(target=run_health_server, daemon=True).start()
+
+    app = (
+        Application.builder()
+        .token(BOT_TOKEN)
+        .concurrent_updates(True)
+        .build()
+    )
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_url))
@@ -421,16 +441,5 @@ def main():
     app.run_polling(drop_pending_updates=True)
 
 
-#if __name__ == "__main__":
- #   main()
-async def main():
-    # আপনার আগের কোডগুলো এখানে থাকবে
-    await run_server()
-    # যদি আগে থেকেই অ্যাপলগিং বা পোলিং থাকে, তা চলতে থাকবে
-
-
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except (KeyboardInterrupt, SystemExit):
-        logging.info("Bot stopped!")
+    main()

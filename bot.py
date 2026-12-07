@@ -4,7 +4,8 @@ Telegram Website Capture Bot
 Capture complete website: HTML, CSS, JS, Images, Fonts, Media, and API endpoints.
 Pack everything into a ZIP and send via Telegram.
 """
-
+import os
+from aiohttp import web
 import os
 import re
 import io
@@ -25,6 +26,19 @@ from telegram.ext import (
 from dotenv import load_dotenv
 
 load_dotenv()
+
+async def handle(request):
+    return web.Response(text="Bot is running")
+
+
+async def run_server():
+    app = web.Application()
+    app.add_routes([web.get("/", handle)])
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 10000))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
 
 # ---------------- Configuration ----------------
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
@@ -407,5 +421,16 @@ def main():
     app.run_polling(drop_pending_updates=True)
 
 
+#if __name__ == "__main__":
+ #   main()
+async def main():
+    # আপনার আগের কোডগুলো এখানে থাকবে
+    await run_server()
+    # যদি আগে থেকেই অ্যাপলগিং বা পোলিং থাকে, তা চলতে থাকবে
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        asyncio.run(main())
+    except (KeyboardInterrupt, SystemExit):
+        logging.info("Bot stopped!")

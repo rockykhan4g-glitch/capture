@@ -441,17 +441,5 @@ def main():
     app.run_polling(drop_pending_updates=True)
 
 
-import asyncio
-
-def main():
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
-    try:
-        loop.run_until_complete(start_bot())
-    finally:
-        loop.close()
-
-
 if __name__ == "__main__":
     main()
